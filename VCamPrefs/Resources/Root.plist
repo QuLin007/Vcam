@@ -4,71 +4,71 @@
 <plist version="1.0">
 <dict>
     <key>title</key>
-    <string>Wam Bam VCam</string>
+    <string>虚拟摄像头</string>
     <key>items</key>
     <array>
 
         <dict>
             <key>cell</key>       <string>PSGroupCell</string>
             <key>footerText</key>
-            <string>This pane covers the common toggles. Media import, per-app selection and framing live in the Wam Bam VCam app.</string>
+            <string>这里放常用开关。素材导入、按 App 选择和画面调整在「虚拟摄像头」App 里。</string>
         </dict>
         <dict>
             <key>cell</key>       <string>PSButtonCell</string>
-            <key>label</key>      <string>Open Wam Bam VCam</string>
+            <key>label</key>      <string>打开虚拟摄像头</string>
             <key>action</key>     <string>openApp</string>
         </dict>
 
         <dict>
             <key>cell</key>       <string>PSGroupCell</string>
-            <key>label</key>      <string>Virtual Camera</string>
+            <key>label</key>      <string>虚拟摄像头</string>
         </dict>
         <dict>
             <key>cell</key>       <string>PSSwitchCell</string>
             <key>key</key>        <string>enabled</string>
-            <key>label</key>      <string>Enable VCam</string>
+            <key>label</key>      <string>启用虚拟摄像头</string>
             <key>default</key>    <false/>
         </dict>
         <dict>
             <key>cell</key>       <string>PSSwitchCell</string>
             <key>key</key>        <string>paused</string>
-            <key>label</key>      <string>Pause (real camera)</string>
+            <key>label</key>      <string>暂停（真实摄像头）</string>
             <key>default</key>    <false/>
         </dict>
 
         <dict>
             <key>cell</key>       <string>PSGroupCell</string>
-            <key>label</key>      <string>Media Source</string>
+            <key>label</key>      <string>素材来源</string>
             <key>footerText</key>
-            <string>Pick media in the app. This field is here for advanced use — point it at any readable path.</string>
+            <string>请在 App 里选素材。这里给高级用户用——填任意可读路径。</string>
         </dict>
         <dict>
             <key>cell</key>       <string>PSEditTextCell</string>
             <key>key</key>        <string>sourcePath</string>
-            <key>label</key>      <string>Media Path</string>
+            <key>label</key>      <string>素材路径</string>
             <key>placeholder</key><string>/var/mobile/Library/WamBamVCam/source.mov</string>
         </dict>
 
         <dict>
             <key>cell</key>       <string>PSGroupCell</string>
-            <key>label</key>      <string>Framing</string>
+            <key>label</key>      <string>画面调整</string>
             <key>footerText</key>
-            <string>Fill crops to the camera's aspect ratio so no black bars appear. Fit letterboxes instead. Use 90° or 270° for landscape footage.</string>
+            <string>「填充」裁切到摄像头比例、无黑边；「适应」加黑边保留全画面。横屏素材用 90° 或 270°。</string>
         </dict>
         <dict>
             <key>cell</key>       <string>PSSegmentCell</string>
             <key>key</key>        <string>fitMode</string>
-            <key>label</key>      <string>Fit Mode</string>
+            <key>label</key>      <string>适配模式</string>
             <key>default</key>    <integer>0</integer>
             <key>validValues</key>
             <array><integer>0</integer><integer>1</integer><integer>2</integer></array>
             <key>validTitles</key>
-            <array><string>Fill</string><string>Fit</string><string>Stretch</string></array>
+            <array><string>填充</string><string>适应</string><string>拉伸</string></array>
         </dict>
         <dict>
             <key>cell</key>       <string>PSSegmentCell</string>
             <key>key</key>        <string>rotation</string>
-            <key>label</key>      <string>Rotation</string>
+            <key>label</key>      <string>旋转</string>
             <key>default</key>    <integer>0</integer>
             <key>validValues</key>
             <array><integer>0</integer><integer>90</integer><integer>180</integer><integer>270</integer></array>
@@ -78,85 +78,85 @@
         <dict>
             <key>cell</key>       <string>PSSwitchCell</string>
             <key>key</key>        <string>mirrorH</string>
-            <key>label</key>      <string>Mirror Horizontally</string>
+            <key>label</key>      <string>水平镜像</string>
             <key>default</key>    <false/>
         </dict>
         <dict>
             <key>cell</key>       <string>PSSwitchCell</string>
             <key>key</key>        <string>mirrorV</string>
-            <key>label</key>      <string>Mirror Vertically</string>
+            <key>label</key>      <string>垂直镜像</string>
             <key>default</key>    <false/>
         </dict>
 
         <dict>
             <key>cell</key>       <string>PSGroupCell</string>
-            <key>label</key>      <string>Audio</string>
+            <key>label</key>      <string>音频</string>
             <key>footerText</key>
-            <string>None = silence. Video = the imported video's own audio. Mic = your real surroundings (toggle Mute below or from the HUD). Custom = the audio file below, looped.</string>
+            <string>静音=无声；视频原声=导入视频的声音；麦克风=真实环境声（可在下面或悬浮球静音）；自定义=下面选的音频文件循环。</string>
         </dict>
         <dict>
             <key>cell</key>       <string>PSSegmentCell</string>
             <key>key</key>        <string>audioMode</string>
-            <key>label</key>      <string>Sound</string>
+            <key>label</key>      <string>声音</string>
             <key>default</key>    <integer>2</integer>
             <key>validValues</key>
             <array><integer>0</integer><integer>1</integer><integer>2</integer><integer>3</integer></array>
             <key>validTitles</key>
-            <array><string>None</string><string>Video</string><string>Mic</string><string>Custom</string></array>
+            <array><string>静音</string><string>视频原声</string><string>麦克风</string><string>自定义</string></array>
         </dict>
         <dict>
             <key>cell</key>       <string>PSSwitchCell</string>
             <key>key</key>        <string>audioMuted</string>
-            <key>label</key>      <string>Mute Microphone</string>
+            <key>label</key>      <string>麦克风静音</string>
             <key>default</key>    <false/>
         </dict>
         <dict>
             <key>cell</key>       <string>PSEditTextCell</string>
             <key>key</key>        <string>audioPath</string>
-            <key>label</key>      <string>Custom Audio</string>
-            <key>placeholder</key><string>pick in the app</string>
+            <key>label</key>      <string>自定义音频</string>
+            <key>placeholder</key><string>在 App 里选择</string>
         </dict>
 
         <dict>
             <key>cell</key>       <string>PSGroupCell</string>
-            <key>label</key>      <string>App Targeting</string>
+            <key>label</key>      <string>作用范围</string>
             <key>footerText</key>
-            <string>Off replaces the camera everywhere. On leaves the real camera intact except in the apps you choose in the app.</string>
+            <string>关闭=全局替换；开启=只替换在 App 里勾选的应用。</string>
         </dict>
         <dict>
             <key>cell</key>       <string>PSSwitchCell</string>
             <key>key</key>        <string>perAppEnabled</string>
-            <key>label</key>      <string>Per-App Mode</string>
+            <key>label</key>      <string>按 App 模式</string>
             <key>default</key>    <false/>
         </dict>
 
         <dict>
             <key>cell</key>       <string>PSGroupCell</string>
-            <key>label</key>      <string>SpringBoard HUD</string>
+            <key>label</key>      <string>桌面悬浮球</string>
             <key>footerText</key>
-            <string>The HUD is optional. If it is missing or unresponsive the app takes over every control — nothing is lost.</string>
+            <string>悬浮球是可选的。没有或不响应时，App 会接管全部控制，功能不受影响。</string>
         </dict>
         <dict>
             <key>cell</key>       <string>PSSwitchCell</string>
             <key>key</key>        <string>hudEnabled</string>
-            <key>label</key>      <string>Show HUD</string>
+            <key>label</key>      <string>显示悬浮球</string>
             <key>default</key>    <true/>
         </dict>
         <dict>
             <key>cell</key>       <string>PSButtonCell</string>
-            <key>label</key>      <string>Check HUD Status</string>
+            <key>label</key>      <string>检测悬浮球状态</string>
             <key>action</key>     <string>checkHUD</string>
         </dict>
 
         <dict>
             <key>cell</key>       <string>PSGroupCell</string>
-            <key>label</key>      <string>Safety</string>
+            <key>label</key>      <string>安全</string>
             <key>footerText</key>
-            <string>If the camera daemon crashes three times in a row the tweak disables itself rather than risk a boot loop. Clear the kill switch once the cause is addressed.</string>
+            <string>摄像头进程连续崩溃三次时插件会自动停用，避免开机卡死。排除原因后再解除防卡死开关。</string>
         </dict>
         <dict>
             <key>cell</key>       <string>PSButtonCell</string>
-            <key>label</key>      <string>Clear Kill Switch</string>
+            <key>label</key>      <string>解除防卡死开关</string>
             <key>action</key>     <string>clearKillSwitch</string>
             <key>isDestructive</key> <true/>
         </dict>

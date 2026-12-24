@@ -45,13 +45,11 @@
         case VCamHUDAvailabilityAvailable:
             return nil;
         case VCamHUDAvailabilityUnavailable:
-            return @"The SpringBoard HUD isn't responding, so every control is "
-                    "being driven from this app instead. Nothing is lost — the "
-                    "camera override works exactly the same. Use the override "
-                    "below if you believe the HUD is actually installed.";
+            return @"桌面悬浮球没有响应，已改由本 App 控制全部功能，功能不受影响——"
+                    "摄像头替换效果完全一样。如果你确定悬浮球已安装，用下面的开关强制启用。";
         case VCamHUDAvailabilityUnknown:
         default:
-            return @"Checking whether the SpringBoard HUD is available…";
+            return @"正在检测桌面悬浮球是否可用…";
     }
 }
 

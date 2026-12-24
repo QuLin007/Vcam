@@ -188,7 +188,7 @@ typedef NS_ENUM(NSInteger, VCamRowKind) {
 - (void)viewDidLoad {
     [super viewDidLoad];
 
-    self.title = @"Wam Bam VCam";
+    self.title = @"虚拟摄像头";
     self.navigationController.navigationBar.prefersLargeTitles = YES;
 
     [[VCamConfig shared] load];
@@ -288,12 +288,11 @@ typedef NS_ENUM(NSInteger, VCamRowKind) {
 
     // ---- Master -------------------------------------------------------
     [s addObject:[VCamSection
-        header:@"Virtual Camera"
-        footer:@"When enabled, every camera frame handed to apps is replaced with "
-                "your media. Pause to let the real camera through without losing "
-                "your settings."
+        header:@"虚拟摄像头"
+        footer:@"开启后，所有 App 获取的摄像头画面都会替换成你选择的视频或图片。"
+                "暂停可切回真实摄像头，设置不会丢失。"
           rows:@[
-        [VCamRow switchRow:@"Enable VCam"
+        [VCamRow switchRow:@"启用虚拟摄像头"
                   subtitle:nil
                        get:^BOOL { return cfg.enabled; }
                        set:^(BOOL v) {
@@ -301,14 +300,14 @@ typedef NS_ENUM(NSInteger, VCamRowKind) {
                            if (v) cfg.paused = NO;
                            [weakSelf rebuildSections];
                        }],
-        [VCamRow switchRow:@"Pause (pass through real camera)"
+        [VCamRow switchRow:@"暂停（切回真实摄像头）"
                   subtitle:nil
                        get:^BOOL { return cfg.paused; }
                        set:^(BOOL v) { cfg.paused = v; [weakSelf rebuildSections]; }],
-        [VCamRow valueRow:@"Status" value:^NSString * {
-            if (!cfg.enabled)             return @"Off";
-            if (cfg.paused)               return @"Paused";
-            if (cfg.sourceType == VCamSourceNone) return @"No media selected";
+        [VCamRow valueRow:@"状态" value:^NSString * {
+            if (!cfg.enabled)             return @"关闭";
+            if (cfg.paused)               return @"已暂停";
+            if (cfg.sourceType == VCamSourceNone) return @"未选择素材";
 
             // "Active" is a claim about the daemon, so check the daemon rather
             // than our own config. Frames flowing with none replaced is the one
@@ -320,20 +319,20 @@ typedef NS_ENUM(NSInteger, VCamRowKind) {
                                  atomic_load(&d.framesDriven);
             uint32_t pid       = atomic_load(&d.daemonPid);
 
-            if (pid == 0)                 return @"Daemon not injected";
-            if (seen > 0 && delivered == 0) return @"Not substituting";
-            if (delivered > 0)            return @"Active";
-            return @"Waiting for camera";
+            if (pid == 0)                 return @"进程未注入";
+            if (seen > 0 && delivered == 0) return @"未在替换";
+            if (delivered > 0)            return @"工作中";
+            return @"等待摄像头";
         }],
-        [VCamRow disclosureRow:@"Diagnostics"
+        [VCamRow disclosureRow:@"诊断"
                          value:^NSString * {
             VCamDiagnostics d;
             vcam_diag_read(&d);
             uint32_t tier = atomic_load(&d.activeTier);
-            if (atomic_load(&d.daemonPid) == 0) return @"No daemon";
+            if (atomic_load(&d.daemonPid) == 0) return @"进程未运行";
             return tier == VCamTierSinkHooks
                      ? nil
-                     : [NSString stringWithFormat:@"tier %u", tier];
+                     : [NSString stringWithFormat:@"层级 %u", tier];
         }
                         action:^{
             [weakSelf.navigationController
@@ -344,75 +343,73 @@ typedef NS_ENUM(NSInteger, VCamRowKind) {
 
     // ---- Media --------------------------------------------------------
     NSString *mediaFooter =
-        @"Videos loop seamlessly at 30 fps. Photos are delivered as a still frame. "
-         "Media is copied into the tweak's own directory, so deleting it from Photos "
-         "afterwards is fine.";
+        @"视频以 30fps 循环播放；图片作为静态画面输出。"
+         "素材会复制到插件自己的目录，导入后从相册删除也没关系。";
 
-    [s addObject:[VCamSection header:@"Media Source" footer:mediaFooter rows:@[
-        [VCamRow disclosureRow:@"Choose Video or Photo"
+    [s addObject:[VCamSection header:@"素材来源" footer:mediaFooter rows:@[
+        [VCamRow disclosureRow:@"选择视频或图片"
                          value:^NSString * {
-            if (weakSelf.importInFlight) return @"Importing…";
+            if (weakSelf.importInFlight) return @"导入中…";
             NSString *p = cfg.sourcePath;
-            if (!p.length) return @"None";
+            if (!p.length) return @"无";
             return p.lastPathComponent;
         }
                         action:^{
             if (weakSelf.importInFlight) return;   // ignore taps mid-import
             [weakSelf presentMediaPicker];
         }],
-        [VCamRow disclosureRow:@"Import From Files"
+        [VCamRow disclosureRow:@"从文件导入"
                          value:nil
                         action:^{ [weakSelf presentDocumentPickerForAudio:NO]; }],
-        [VCamRow valueRow:@"Detected Type" value:^NSString * {
+        [VCamRow valueRow:@"识别类型" value:^NSString * {
             switch (cfg.sourceType) {
-                case VCamSourceVideo: return @"Video";
-                case VCamSourcePhoto: return @"Photo";
+                case VCamSourceVideo: return @"视频";
+                case VCamSourcePhoto: return @"图片";
                 default:              return @"—";
             }
         }],
-        [VCamRow buttonRow:@"Clear Media"
+        [VCamRow buttonRow:@"清除素材"
                destructive:YES
                     action:^{ [weakSelf clearMedia]; }],
     ]]];
 
     // ---- Geometry -----------------------------------------------------
     [s addObject:[VCamSection
-        header:@"Framing"
-        footer:@"Fill crops your media to the camera's aspect ratio so no black bars "
-                "are ever visible. Fit letterboxes instead. Rotation is applied before "
-                "fitting, so use 90° or 270° for landscape footage on a portrait camera."
+        header:@"画面调整"
+        footer:@"「填充」会裁切素材铺满摄像头比例，不出现黑边；「适应」则保留完整画面加黑边。"
+                "旋转在适配前生效，横屏素材在竖屏摄像头上建议用 90° 或 270°。"
           rows:@[
-        [VCamRow segmentRow:@"Fit Mode"
-                     titles:@[@"Fill", @"Fit", @"Stretch"]
+        [VCamRow segmentRow:@"适配模式"
+                     titles:@[@"填充", @"适应", @"拉伸"]
                      values:@[@(VCamFitFill), @(VCamFitFit), @(VCamFitStretch)]
                         get:^NSInteger { return cfg.fitMode; }
                         set:^(NSInteger v) { cfg.fitMode = (VCamFitMode)v; }],
-        [VCamRow segmentRow:@"Rotation"
+        [VCamRow segmentRow:@"旋转"
                      titles:@[@"0°", @"90°", @"180°", @"270°"]
                      values:@[@0, @90, @180, @270]
                         get:^NSInteger { return cfg.rotation; }
                         set:^(NSInteger v) { cfg.rotation = (VCamRotation)v; }],
-        [VCamRow switchRow:@"Mirror Horizontally"
-                  subtitle:@"Match the front camera's mirrored preview"
+        [VCamRow switchRow:@"水平镜像"
+                  subtitle:@"匹配前置摄像头的镜像预览"
                        get:^BOOL { return cfg.mirrorH; }
                        set:^(BOOL v) { cfg.mirrorH = v; }],
-        [VCamRow switchRow:@"Mirror Vertically"
+        [VCamRow switchRow:@"垂直镜像"
                   subtitle:nil
                        get:^BOOL { return cfg.mirrorV; }
                        set:^(BOOL v) { cfg.mirrorV = v; }],
-        [VCamRow sliderRow:@"Zoom"
+        [VCamRow sliderRow:@"缩放"
                        min:1.0f max:4.0f
                        get:^float { return cfg.zoom; }
                        set:^(float v) { cfg.zoom = v; }],
-        [VCamRow sliderRow:@"Pan X"
+        [VCamRow sliderRow:@"左右偏移"
                        min:-1.0f max:1.0f
                        get:^float { return cfg.panX; }
                        set:^(float v) { cfg.panX = v; }],
-        [VCamRow sliderRow:@"Pan Y"
+        [VCamRow sliderRow:@"上下偏移"
                        min:-1.0f max:1.0f
                        get:^float { return cfg.panY; }
                        set:^(float v) { cfg.panY = v; }],
-        [VCamRow buttonRow:@"Reset Framing"
+        [VCamRow buttonRow:@"重置画面"
                destructive:NO
                     action:^{
                         cfg.rotation = VCamRotation0;
@@ -428,28 +425,26 @@ typedef NS_ENUM(NSInteger, VCamRowKind) {
 
     // ---- Camera -------------------------------------------------------
     [s addObject:[VCamSection
-        header:@"Camera"
-        footer:@"Choose which camera the virtual camera replaces. Some apps (e.g. "
-                "TikTok) drive the front camera through a fragile effects path — "
-                "restrict to Back if an app crashes on the front camera. Advanced "
-                "hooks cover movie recording and microphone audio; turn them off if "
-                "an app misbehaves and preview replacement will keep working."
+        header:@"摄像头"
+        footer:@"选择替换哪个摄像头。部分 App（如 TikTok、抖音）的前置摄像头走特效链路，容易崩溃——"
+                "遇到前置崩溃就限制为「后置」。高级注入覆盖录屏和麦克风音频；"
+                "App 异常时可以关掉，预览画面替换仍会生效。"
           rows:@[
-        [VCamRow segmentRow:@"Replace"
-                     titles:@[@"Both", @"Back", @"Front"]
+        [VCamRow segmentRow:@"替换范围"
+                     titles:@[@"前后", @"后置", @"前置"]
                      values:@[@(VCamCameraBoth), @(VCamCameraBack), @(VCamCameraFront)]
                         get:^NSInteger { return cfg.cameraScope; }
                         set:^(NSInteger v) { cfg.cameraScope = (VCamCameraScope)v; }],
-        [VCamRow switchRow:@"Advanced hooks"
-                  subtitle:@"Recording + microphone audio"
+        [VCamRow switchRow:@"高级注入"
+                  subtitle:@"录屏 + 麦克风音频"
                        get:^BOOL { return cfg.advancedHooks; }
                        set:^(BOOL v) { cfg.advancedHooks = v; }],
     ]]];
 
     // ---- Audio --------------------------------------------------------
     NSMutableArray<VCamRow *> *audioRows = [NSMutableArray arrayWithObject:
-        [VCamRow segmentRow:@"Sound"
-                     titles:@[@"None", @"Video", @"Mic", @"Custom"]
+        [VCamRow segmentRow:@"声音"
+                     titles:@[@"静音", @"视频原声", @"麦克风", @"自定义"]
                      values:@[@(VCamAudioNone), @(VCamAudioVideo),
                               @(VCamAudioMicrophone), @(VCamAudioCustom)]
                         get:^NSInteger { return cfg.audioMode; }
@@ -462,8 +457,8 @@ typedef NS_ENUM(NSInteger, VCamRowKind) {
     // mute button.
     if (cfg.audioMode == VCamAudioMicrophone) {
         [audioRows addObject:
-            [VCamRow switchRow:@"Mute microphone"
-                      subtitle:@"Same as the HUD mute button"
+            [VCamRow switchRow:@"麦克风静音"
+                      subtitle:@"与悬浮球静音按钮一致"
                            get:^BOOL { return cfg.audioMuted; }
                            set:^(BOOL v) { cfg.audioMuted = v; }]];
     }
@@ -471,10 +466,10 @@ typedef NS_ENUM(NSInteger, VCamRowKind) {
     // The custom file only matters in Custom mode.
     if (cfg.audioMode == VCamAudioCustom) {
         [audioRows addObject:
-            [VCamRow disclosureRow:@"Custom Audio File"
+            [VCamRow disclosureRow:@"自定义音频文件"
                              value:^NSString * {
                 NSString *p = cfg.audioPath;
-                return p.length ? p.lastPathComponent : @"Choose…";
+                return p.length ? p.lastPathComponent : @"选择…";
             }
                             action:^{ [weakSelf presentDocumentPickerForAudio:YES]; }]];
     }
@@ -482,33 +477,33 @@ typedef NS_ENUM(NSInteger, VCamRowKind) {
     NSString *audioFooter;
     switch (cfg.audioMode) {
         case VCamAudioNone:
-            audioFooter = @"Apps and recordings get silence."; break;
+            audioFooter = @"App 和录屏得到静音。"; break;
         case VCamAudioVideo:
-            audioFooter = @"Apps and recordings get the imported video's own audio "
-                           "track. A photo source has no audio, so this is silent."; break;
+            audioFooter = @"App 和录屏使用导入视频自带的声音。"
+                           "图片素材没有声音，此模式会静音。"; break;
         case VCamAudioMicrophone:
-            audioFooter = @"Apps hear your real surroundings while seeing your media. "
-                           "Mute here or from the HUD to silence it."; break;
+            audioFooter = @"App 看到的是你的素材，听到的是真实环境声。"
+                           "可在此处或悬浮球里静音。"; break;
         case VCamAudioCustom:
-            audioFooter = @"Apps and recordings get your chosen audio file, looped."; break;
+            audioFooter = @"App 和录屏使用你选择的音频文件循环播放。"; break;
     }
 
-    [s addObject:[VCamSection header:@"Audio" footer:audioFooter rows:audioRows]];
+    [s addObject:[VCamSection header:@"音频" footer:audioFooter rows:audioRows]];
 
     // ---- Targeting ----------------------------------------------------
     [s addObject:[VCamSection
-        header:@"App Targeting"
-        footer:@"System-wide replaces the camera everywhere. Per-app mode leaves the "
-                "real camera intact except in the apps you pick."
+        header:@"作用范围"
+        footer:@"全局模式会替换所有 App 的摄像头。按 App 模式只替换你勾选的 App，"
+                "其他 App 保持真实摄像头。"
           rows:@[
-        [VCamRow switchRow:@"Per-App Mode"
-                  subtitle:@"Off = system-wide"
+        [VCamRow switchRow:@"按 App 模式"
+                  subtitle:@"关闭 = 全局生效"
                        get:^BOOL { return cfg.perAppEnabled; }
                        set:^(BOOL v) { cfg.perAppEnabled = v; [weakSelf rebuildSections]; }],
-        [VCamRow disclosureRow:@"Enabled Apps"
+        [VCamRow disclosureRow:@"已启用 App"
                          value:^NSString * {
             NSUInteger n = cfg.perAppList.count;
-            return n ? [NSString stringWithFormat:@"%lu", (unsigned long)n] : @"None";
+            return n ? [NSString stringWithFormat:@"%lu", (unsigned long)n] : @"无";
         }
                         action:^{
             VCamPerAppViewController *vc = [[VCamPerAppViewController alloc] init];
@@ -520,36 +515,34 @@ typedef NS_ENUM(NSInteger, VCamRowKind) {
     NSString *hudFooter;
     switch (hud.availability) {
         case VCamHUDAvailabilityAvailable:
-            hudFooter = @"The SpringBoard HUD is responding. It gives you a draggable "
-                         "on/off control over every app.";
+            hudFooter = @"桌面悬浮球正常响应，可在任意 App 上拖动开关。";
             break;
         case VCamHUDAvailabilityUnavailable:
-            hudFooter = @"The HUD did not answer, so this app is driving everything. "
-                         "You can still force the toggle below — detection can be "
-                         "wrong on unusual jailbreak setups, and flipping it does no harm.";
+            hudFooter = @"悬浮球没有响应，改由本 App 控制全部功能。下面仍可强制开关——"
+                         "特殊越狱环境下检测可能误判，切换不会造成损害。";
             break;
         default:
-            hudFooter = @"Checking for the SpringBoard HUD…";
+            hudFooter = @"正在检测桌面悬浮球…";
             break;
     }
 
-    [s addObject:[VCamSection header:@"SpringBoard HUD" footer:hudFooter rows:@[
-        [VCamRow valueRow:@"Availability" value:^NSString * {
+    [s addObject:[VCamSection header:@"桌面悬浮球" footer:hudFooter rows:@[
+        [VCamRow valueRow:@"可用状态" value:^NSString * {
             switch ([VCamHUDBridge shared].availability) {
-                case VCamHUDAvailabilityAvailable:   return @"Responding";
-                case VCamHUDAvailabilityUnavailable: return @"Not responding";
-                default:                             return @"Checking…";
+                case VCamHUDAvailabilityAvailable:   return @"响应正常";
+                case VCamHUDAvailabilityUnavailable: return @"无响应";
+                default:                             return @"检测中…";
             }
         }],
-        [VCamRow switchRow:@"Show HUD"
-                  subtitle:@"Manual override"
+        [VCamRow switchRow:@"显示悬浮球"
+                  subtitle:@"手动强制"
                        get:^BOOL { return cfg.hudEnabled; }
                        set:^(BOOL v) {
             cfg.hudEnabled = v;
             [[VCamHUDBridge shared] requestHUDVisible:v];
             [weakSelf rebuildSections];
         }],
-        [VCamRow buttonRow:@"Re-check HUD"
+        [VCamRow buttonRow:@"重新检测悬浮球"
                destructive:NO
                     action:^{ [weakSelf probeHUD]; }],
     ]]];
@@ -557,22 +550,21 @@ typedef NS_ENUM(NSInteger, VCamRowKind) {
     // ---- Safety -------------------------------------------------------
     BOOL killed = vcam_bootguard_is_killed();
     [s addObject:[VCamSection
-        header:@"Safety"
-        footer:@"If cameracaptured crashes three times in a row the tweak disables "
-                "itself rather than risk a boot loop. Clear the kill switch here once "
-                "you have changed whatever caused it."
+        header:@"安全"
+        footer:@"如果摄像头进程连续崩溃三次，插件会自动停用以避免开机卡死。"
+                "排除原因后可在这里解除熔断。"
           rows:@[
-        [VCamRow valueRow:@"Kill Switch" value:^NSString * {
-            return vcam_bootguard_is_killed() ? @"ENGAGED" : @"Clear";
+        [VCamRow valueRow:@"防卡死开关" value:^NSString * {
+            return vcam_bootguard_is_killed() ? @"已触发" : @"正常";
         }],
-        [VCamRow buttonRow:killed ? @"Clear Kill Switch" : @"Engage Kill Switch"
+        [VCamRow buttonRow:killed ? @"解除防卡死开关" : @"触发防卡死开关"
                destructive:!killed
                     action:^{
             if (vcam_bootguard_is_killed()) vcam_bootguard_clear_killed();
             else                            vcam_bootguard_set_killed();
             [weakSelf rebuildSections];
         }],
-        [VCamRow buttonRow:@"Restart Camera Daemon"
+        [VCamRow buttonRow:@"重启摄像头进程"
                destructive:YES
                     action:^{ [weakSelf confirmRestartDaemon]; }],
     ]]];
@@ -655,20 +647,19 @@ didFinishPicking:(NSArray<PHPickerResult *> *)results {
     // recovers with an explanation instead of hanging.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(90 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
-        finish(nil, @"Importing timed out. If the item is in iCloud, open Photos "
-                     "and download it to this device first, then try again.");
+        finish(nil, @"导入超时。如果素材在 iCloud 里，请先在相册中下载到本机再试。");
     });
 
     [ip loadFileRepresentationForTypeIdentifier:typeID
                               completionHandler:^(NSURL *url, NSError *error) {
         if (!url || error) {
-            finish(nil, error.localizedDescription ?: @"The picker returned no file.");
+            finish(nil, error.localizedDescription ?: @"选择器没有返回文件。");
             return;
         }
         // File work on the background queue the handler already runs on.
         NSString *dest = [weakSelf importFileAtURL:url asVideo:isVideo audio:NO];
         finish(dest, dest ? nil
-                          : @"Could not copy the file into the tweak's directory.");
+                          : @"无法把文件复制到插件目录。");
     }];
 }
 
@@ -700,7 +691,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 
     NSString *dest = [self importFileAtURL:url asVideo:isVideo audio:audio];
     if (!dest) {
-        [self showError:@"Could not copy that file."];
+        [self showError:@"无法复制该文件。"];
         return;
     }
 
@@ -787,16 +778,15 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 // -- Daemon restart ------------------------------------------------------
 - (void)confirmRestartDaemon {
     UIAlertController *a = [UIAlertController
-        alertControllerWithTitle:@"Restart Camera Daemon"
-                         message:@"Any app currently using the camera will drop its "
-                                  "session. This is the quickest way to apply a change "
-                                  "the daemon seems to have missed."
+        alertControllerWithTitle:@"重启摄像头进程"
+                         message:@"正在使用摄像头的 App 会断开。"
+                                  "如果进程似乎没收到修改，这是最快的生效方式。"
                   preferredStyle:UIAlertControllerStyleAlert];
-    [a addAction:[UIAlertAction actionWithTitle:@"Cancel"
+    [a addAction:[UIAlertAction actionWithTitle:@"取消"
                                           style:UIAlertActionStyleCancel
                                         handler:nil]];
     __weak typeof(self) weakSelf = self;
-    [a addAction:[UIAlertAction actionWithTitle:@"Restart"
+    [a addAction:[UIAlertAction actionWithTitle:@"重启"
                                           style:UIAlertActionStyleDestructive
                                         handler:^(UIAlertAction *x) {
         // Killing the daemon makes launchd respawn it, which re-runs injection.
@@ -810,10 +800,9 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         BOOL killedCaptured = [weakSelf spawnKillall:"cameracaptured"];
         BOOL killedMediaserverd = [weakSelf spawnKillall:"mediaserverd"];
         if (!killedCaptured && !killedMediaserverd) {
-            [weakSelf alert:@"Could Not Restart"
-                    message:@"The daemon could not be signalled from here. "
-                             "Toggling VCam off and on, or a respring, has the "
-                             "same effect."];
+            [weakSelf alert:@"无法重启"
+                    message:@"无法从这里通知进程。把虚拟摄像头关一下再开，"
+                             "或注销重启桌面（respring），效果一样。"];
         }
     }]];
     [self presentViewController:a animated:YES completion:nil];
@@ -861,7 +850,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 }
 
 - (void)showError:(NSString *)message {
-    [self alert:@"Import Failed" message:message];
+    [self alert:@"导入失败" message:message];
 }
 
 - (void)alert:(NSString *)title message:(NSString *)message {
@@ -869,7 +858,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         UIAlertController *a = [UIAlertController
             alertControllerWithTitle:title message:message
                       preferredStyle:UIAlertControllerStyleAlert];
-        [a addAction:[UIAlertAction actionWithTitle:@"OK"
+        [a addAction:[UIAlertAction actionWithTitle:@"好"
                                               style:UIAlertActionStyleDefault
                                             handler:nil]];
         [self presentViewController:a animated:YES completion:nil];

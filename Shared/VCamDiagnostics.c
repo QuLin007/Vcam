@@ -105,24 +105,24 @@ void vcam_diag_reset_counters(void) {
 // -- Names ----------------------------------------------------------------
 const char *vcam_diag_tier_name(uint32_t tier) {
     switch ((VCamTier)tier) {
-        case VCamTierSinkHooks:       return "sink hooks";
-        case VCamTierEmitReplacement: return "emit replacement";
-        case VCamTierDiscoveredHooks: return "discovered hooks";
-        case VCamTierClientSide:      return "client side";
-        default:                      return "unknown";
+        case VCamTierSinkHooks:       return "sink hook";
+        case VCamTierEmitReplacement: return "emit 替换";
+        case VCamTierDiscoveredHooks: return "发现式 hook";
+        case VCamTierClientSide:      return "客户端侧";
+        default:                      return "未知";
     }
 }
 
 const char *vcam_diag_error_name(uint32_t code) {
     switch ((VCamDiagError)code) {
-        case VCamDiagErrorNone:             return "none";
-        case VCamDiagErrorNoClasses:        return "capture classes not found";
-        case VCamDiagErrorNoHooks:          return "no hooks installable";
-        case VCamDiagErrorMetalUnavailable: return "Metal unavailable";
-        case VCamDiagErrorSandboxDenied:    return "sandbox denied config read";
-        case VCamDiagErrorNoMedia:          return "no media selected";
-        case VCamDiagErrorDecodeFailed:     return "media decode failed";
-        case VCamDiagErrorPoolExhausted:    return "buffer pool exhausted";
-        default:                            return "unknown";
+        case VCamDiagErrorNone:             return "无";
+        case VCamDiagErrorNoClasses:        return "找不到采集类";
+        case VCamDiagErrorNoHooks:          return "没有可安装的 hook";
+        case VCamDiagErrorMetalUnavailable: return "Metal 不可用";
+        case VCamDiagErrorSandboxDenied:    return "沙盒拒绝读取配置";
+        case VCamDiagErrorNoMedia:          return "未选择素材";
+        case VCamDiagErrorDecodeFailed:     return "媒体解码失败";
+        case VCamDiagErrorPoolExhausted:    return "缓冲池耗尽";
+        default:                            return "未知";
     }
 }

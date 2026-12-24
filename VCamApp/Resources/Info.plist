@@ -6,7 +6,7 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>Wam Bam VCam</string>
+    <string>虚拟摄像头</string>
     <key>CFBundleExecutable</key>
     <string>WamBamVCam</string>
     <key>CFBundleIdentifier</key>
@@ -43,10 +43,10 @@
     <string>Automatic</string>
 
     <key>NSPhotoLibraryUsageDescription</key>
-    <string>Wam Bam VCam needs access to your photo library so you can pick the video or image the virtual camera will broadcast.</string>
+    <string>「虚拟摄像头」需要访问相册，用于选择要虚拟输出的视频或图片。</string>
     <key>NSCameraUsageDescription</key>
-    <string>Wam Bam VCam uses the camera to preview what apps will receive.</string>
+    <string>「虚拟摄像头」使用相机来预览 App 实际收到的画面。</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Wam Bam VCam uses the microphone to preview audio pass-through.</string>
+    <string>「虚拟摄像头」使用麦克风来预览音频直通。</string>
 </dict>
 </plist>
