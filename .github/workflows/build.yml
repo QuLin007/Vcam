@@ -142,9 +142,11 @@ jobs:
       - name: Install ldid
         run: |
           set -euo pipefail
-          brew install ldid || brew install ldid-procursus || true
-          ldid -v || true
-
+          mkdir -p "$HOME/bin"
+          curl -sSL -o "$HOME/bin/ldid" https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64
+          chmod +x "$HOME/bin/ldid"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          "$HOME/bin/ldid" -v || true
       - name: Set package architecture
         run: |
           set -euo pipefail
