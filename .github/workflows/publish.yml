@@ -1,0 +1,29 @@
+name: Publish deb
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download rootless artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 51602296843 -R QuLin007/Vcam -n wambamvcam-rootless -D dist
+          ls -lh dist
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          f=$(ls dist/*.deb | head -1)
+          tag=vcam-rootless-20261224
+          gh release view "$tag" -R QuLin007/Vcam >/dev/null 2>&1 || gh release create "$tag" -R QuLin007/Vcam --title "VCam rootless (iOS 15.6.1)" --notes "Built from awolfafterdark/Vcam with prebuilt ldid."
+          gh release upload "$tag" "$f" -R QuLin007/Vcam --clobber
+          gh release view "$tag" -R QuLin007/Vcam --json assets
