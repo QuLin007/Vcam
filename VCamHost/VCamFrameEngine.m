@@ -86,6 +86,15 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
     BOOL                      _readerExhausted;
     CMTime                    _loopOffset;
     CMTime                    _lastPTS;
+    CMTime                    _loopDuration;   // video track duration, for loop timing
+    CMTime                    _firstPTS;       // first PTS of the current reader
+    BOOL                      _haveFirstPTS;
+    CMSampleBufferRef         _pendingSB;      // peeked sample that is not due yet
+    CMTime                    _pendingAbsPTS;   // its PTS on the continuous timeline
+    BOOL                      _havePending;
+    double                    _clockStartSec;  // host time the media clock started
+    double                    _lastTickSec;    // host time of the previous tick
+    BOOL                      _haveClock;
     CGSize                    _sensorSize;
     BOOL                      _running;
 
@@ -161,6 +170,11 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
         return;
     }
 
+    _haveClock    = NO;
+    _lastTickSec  = 0;
+    _haveFirstPTS = NO;
+    _havePending  = NO;
+
     [self openMedia];
     [self installTimer];
 
@@ -183,6 +197,11 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
     _readerExhausted = NO;
     _loopOffset      = kCMTimeZero;
     _lastPTS         = kCMTimeZero;
+    if (_pendingSB) { CFRelease(_pendingSB); _pendingSB = NULL; }
+    _havePending  = NO;
+    _haveFirstPTS = NO;
+    _haveClock    = NO;
+    _lastTickSec  = 0;
 
     os_unfair_lock_lock(&_sourceLock);
     CVPixelBufferRef old = _sourceFrame;
@@ -608,6 +627,9 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
     _reader          = reader;
     _trackOutput     = out;
     _readerExhausted = NO;
+    _haveFirstPTS    = NO;
+    CMTime dur = tracks.firstObject.timeRange.duration;
+    if (CMTIME_IS_VALID(dur) && CMTIME_IS_NUMERIC(dur)) _loopDuration = dur;
 
     VCamLogI("engine: reader open for %{public}@", url.lastPathComponent);
 }
@@ -665,20 +687,36 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
     VCamSharedState st;
     vcam_shm_read(&st);
 
+    double now   = vcam_ticks_to_seconds(mach_absolute_time());
+    double delta = (_lastTickSec > 0) ? (now - _lastTickSec) : 0;
+    _lastTickSec = now;
+
     if (!st.enabled) { [self stopOnQueue]; return; }
-    if (st.paused)   return;
+    if (st.paused) {
+        // Hold the media clock where it was, so resuming continues in step
+        // instead of jumping ahead by however long the pause lasted.
+        if (_haveClock) _clockStartSec += delta;
+        return;
+    }
 
     [self adoptState:&st];
 
     @try {
-        [self decodeNextFrame];
+        [self advanceFrameAtHostTime:now];
         [self driveRemoteSinks];
     } @catch (NSException *ex) {
         VCamLogE("engine: tick threw %{public}@", ex.reason);
     }
 }
 
-- (void)decodeNextFrame {
+/// PTS-driven pacing. The original code decoded exactly one frame per 30Hz tick
+/// and ignored the source timestamps: a 60fps clip played at 2x, a 25fps clip
+/// at 0.83x, and any slow tick dragged the video behind the separately-clocked
+/// audio (lip-sync drift). Now the host clock decides which media time is due:
+/// frames that are due are decoded, frames we fell behind on are skipped without
+/// being converted, and when the next frame is not due yet the previous one
+/// stays on screen.
+- (void)advanceFrameAtHostTime:(double)now {
     VCamMediaSource *src = VCamMediaSource.sharedSource;
 
     if (src.sourceType == VCamSourceNone) return;
@@ -689,24 +727,84 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
         return;
     }
 
+    if (!_haveClock) {
+        _clockStartSec = now;
+        _haveClock = YES;
+    }
+
     if (!_reader || _readerExhausted) {
+        if (_readerExhausted) {
+            // One loop completed: advance the continuous media timeline by the
+            // track duration (or by where the last frame landed if the asset
+            // did not report one) before opening a fresh reader.
+            CMTime d = _loopDuration;
+            if (!(CMTIME_IS_VALID(d) && CMTIME_IS_NUMERIC(d) &&
+                  CMTIME_COMPARE_INLINE(d, >, kCMTimeZero))) {
+                d = CMTimeAdd(CMTimeSubtract(_lastPTS, _loopOffset),
+                              CMTimeMake(1, kVCamTargetFPS));
+            }
+            _loopOffset = CMTimeAdd(_loopOffset, d);
+        }
         // Seamless loop: tear down and reopen from the top.
         [_reader cancelReading];
         _reader      = nil;
         _trackOutput = nil;
-        _loopOffset  = _lastPTS;
+        _haveFirstPTS = NO;
         [self openReader:src.mediaURL];
         if (!_reader) return;
     }
 
-    CMSampleBufferRef sb = [_trackOutput copyNextSampleBuffer];
-    if (!sb) { _readerExhausted = YES; return; }
+    double targetSec = now - _clockStartSec;
+    if (targetSec < 0) targetSec = 0;
+    CMTime target = CMTimeMakeWithSeconds(targetSec, 600);
+    // Half a frame of slack, so a tick landing a hair early still shows the
+    // frame that is about to become due rather than adding a tick of lag.
+    CMTime dueAt = CMTimeAdd(target, CMTimeMake(1, kVCamTargetFPS * 2));
 
-    CVPixelBufferRef decoded = CMSampleBufferGetImageBuffer(sb);
-    if (!decoded) { CFRelease(sb); return; }
+    CMSampleBufferRef chosen = NULL;
+    CMTime chosenAbs = kCMTimeZero;
+    int guard = 0;
+    for (;;) {
+        if (!_havePending) {
+            if (_readerExhausted) break;
+            CMSampleBufferRef sb = [_trackOutput copyNextSampleBuffer];
+            if (!sb) { _readerExhausted = YES; break; }
+            _pendingSB     = sb;      // stored retained; released when consumed
+            _havePending   = YES;
+            _pendingAbsPTS = [self absPTSForSampleBuffer:sb];
+        }
+        if (CMTIME_COMPARE_INLINE(_pendingAbsPTS, <=, dueAt)) {
+            if (chosen) CFRelease(chosen);
+            chosen       = _pendingSB;   // take over the retained reference
+            chosenAbs    = _pendingAbsPTS;
+            _pendingSB   = NULL;
+            _havePending = NO;
+            if (++guard > 240) break;    // pathological catch-up: resume next tick
+            continue;
+        }
+        break;   // next frame is not due yet; hold the current one
+    }
 
+    if (chosen) {
+        [self publishDecodedSample:chosen];
+        _lastPTS = chosenAbs;
+        CFRelease(chosen);
+    }
+}
+
+/// PTS on the continuous loop timeline: (pts - firstPTS) + accumulated loop
+/// offset. First PTS is recorded per reader so a non-zero start time does not
+/// shift the picture.
+- (CMTime)absPTSForSampleBuffer:(CMSampleBufferRef)sb {
     CMTime pts = CMSampleBufferGetPresentationTimeStamp(sb);
-    if (CMTIME_IS_VALID(pts)) _lastPTS = CMTimeAdd(pts, _loopOffset);
+    if (!CMTIME_IS_VALID(pts)) pts = CMTimeMakeWithSeconds(0, 600);
+    if (!_haveFirstPTS) { _firstPTS = pts; _haveFirstPTS = YES; }
+    return CMTimeAdd(CMTimeSubtract(pts, _firstPTS), _loopOffset);
+}
+
+- (void)publishDecodedSample:(CMSampleBufferRef)sb {
+    CVPixelBufferRef decoded = CMSampleBufferGetImageBuffer(sb);
+    if (!decoded) return;
 
     // The decoded buffer belongs to the reader's pool and is recycled as soon
     // as the sample buffer is released, so it has to be copied rather than
@@ -714,10 +812,10 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
     CVPixelBufferRef source =
         [self newSourceBufferWidth:CVPixelBufferGetWidth(decoded)
                             height:CVPixelBufferGetHeight(decoded)];
-    if (!source) { CFRelease(sb); return; }
+    if (!source) return;
 
     CIContext *ctx = VCamPixelConverter.sharedConverter.ciContext;
-    if (!ctx) { CVPixelBufferRelease(source); CFRelease(sb); return; }
+    if (!ctx) { CVPixelBufferRelease(source); return; }
 
     CIImage *img = [CIImage imageWithCVPixelBuffer:decoded];
     if (img) {
@@ -730,7 +828,6 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
     }
 
     CVPixelBufferRelease(source);
-    CFRelease(sb);
 }
 
 // =========================================================================
